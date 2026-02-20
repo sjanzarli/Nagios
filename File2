@@ -1,0 +1,22 @@
+define command{
+  command_name  notify-host-by-zen
+  command_line  $USER1$/notify_zen -R 437335965 \
+  -s "$HOSTALIAS$ is $HOSTSTATE$" \
+  -B "$NOTIFICATIONTYPE$\nFrom: Nagios IMDC/Fortrust\nHost: $HOSTALIAS$ is $HOSTSTATE$\nDate/Time: $LONGDATETIME$\nInfo: $HOSTOUTPUT$\n$NOTIFICATIONAUTHORALIAS$ $NOTIFICATIONCOMMENT$" \
+  -A "api@pulsar360.com/token:0y5hkZkWcJeFDbtCxDhmNfHg23d5OI8HKRSsRGvk" \
+  -K $HOSTNAME$ \
+  -I $HOSTPROBLEMID$ \
+  -i $LASTHOSTPROBLEMID$ \
+  -S $HOSTSTATE$
+}
+define command{
+  command_name  notify-service-by-zen
+  command_line  $USER1$/notify_zen -R 437335965 \
+  -s "$SERVICEDESC$ is $SERVICESTATE$ on $HOSTALIAS$" \
+  -B "$NOTIFICATIONTYPE$\nFrom: Nagios IMDC/Fortrust\nHost: $SERVICEDESC$ is $SERVICESTATE$ on $HOSTALIAS$\nDate/Time: $LONGDATETIME$\nInfo: $SERVICEOUTPUT$\n$NOTIFICATIONAUTHORALIAS$ $NOTIFIC$
+  -A "api@pulsar360.com/token:0y5hkZkWcJeFDbtCxDhmNfHg23d5OI8HKRSsRGvk" \
+  -K $HOSTNAME$ \
+  -I $SERVICEPROBLEMID$ \
+  -i $LASTSERVICEPROBLEMID$ \
+  -S $SERVICESTATE$
+}
