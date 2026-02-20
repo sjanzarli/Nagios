@@ -1,0 +1,89 @@
+#!/usr/bin/perl
+use strict;
+use LWP::UserAgent;
+use JSON;
+use MIME::Base64;
+use Getopt::Long;
+use URI::Escape;
+use vars qw($opt_A $opt_R $opt_S $opt_s $opt_B $opt_I $opt_i $opt_K);
+Getopt::Long::Configure('bundling');
+GetOptions
+        ("A=s" => \$opt_A, "auth=s" => \$opt_A,
+         "R=s" => \$opt_R, "requestor=s" => \$opt_R,
+         "S=s" => \$opt_S, "state=s" => \$opt_S,
+         "s=s" => \$opt_s, "subject=s" => \$opt_s,
+         "B=s" => \$opt_B, "body=s" => \$opt_B,
+         "I=s" => \$opt_I, "id=s" => \$opt_I,
+         "i=s" => \$opt_i, "last_id=s" => \$opt_i,
+         "K=s" => \$opt_K, "key=s" => \$opt_K
+        );
+$opt_B =~ s/\\t/\t/g;
+$opt_B =~ s/\\n/\n/g;
+$opt_B =~ s/\\r/\r/g;
+my $credentials = encode_base64($opt_A);
+my $priority = 'high';
+#if ($opt_S eq 'CRITICAL') {
+#       $priority = 'urgent';
+#}
+my $key = $opt_K . '_' . $opt_I;
+if ($opt_S eq "OK" || $opt_S eq "UP") {
+        $key = $opt_K . '_' . $opt_i;
+}
+my $ua = LWP::UserAgent->new(ssl_opts =>{ verify_hostname => 0 });
+my %params = ( query => "tags:nagios,$key type:ticket");
+my $url = URI->new('https://pulsar360.zendesk.com/api/v2/search.json');
+$url->query_form(%params);
+my $response = $ua->get($url, 'Authorization' => "Basic $credentials");
+my %data;
+my $tick = decode_json($response->content);
+if ($tick->{'count'}) {
+        my $id = $tick->{'results'}[0]->{'id'};
+        if ($opt_S eq "OK" || $opt_S eq "UP") {
+                %data = (
+                        ticket => {
+                                status => "solved",
+                                comment => {
+                                        body => $opt_B
+                                }
+                        }
+                );
+        } elsif (($tick->{'results'}[0]->{'priority'} ne 'urgent' && $priority eq 'urgent') || $tick->{'results'}[0]->{'status'} eq 'closed' || $tick->{'results'}[0]->{'status'} eq 'solved') {
+                my $status = $tick->{'results'}[0]->{'status'};
+                if ($status eq 'closed' || $status eq 'solved') {
+                        $status = 'open';
+                }
+                %data = (
+                        ticket => {
+                                status => $status,
+                                priority => $priority,
+                                comment => {
+                                        body => $opt_B
+                                }
+                        }
+                );
+        }
+        my $data = encode_json(\%data);
+        my $url = "https://pulsar360.zendesk.com/api/v2/tickets/$id.json";
+        my $response = $ua->put($url, 'Content' => $data, 'Content-Type' => 'application/json', 'Authorization' => "Basic $credentials");
+        die 'http status: ' . $response->code . '  ' . $response->message
+                unless ($response->is_success);
+} elsif ($opt_S ne "OK") {
+        my @tags = ('nagios', $key, $opt_K);
+        %data = (
+                ticket => {
+                        priority => $priority,
+                        requester_id => $opt_R,
+                        submitter_id => $opt_R,
+                        tags => \@tags,
+                        subject => $opt_s,
+                        comment => {
+                                body => $opt_B
+                        }
+                }
+        );
+        my $data = encode_json(\%data);
+        my $url = "https://pulsar360.zendesk.com/api/v2/tickets.json";
+        my $response = $ua->post($url, 'Content' => $data, 'Content-Type' => 'application/json', 'Authorization' => "Basic $credentials");
+        die 'http status: ' . $response->code . '  ' . $response->message
+                unless ($response->is_success);
+}
